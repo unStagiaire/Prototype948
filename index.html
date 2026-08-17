@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5" />
+    <title>EduGestion - Tableau de bord</title>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <!-- Tesseract.js pour l'OCR -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Quill pour l'éditeur riche -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+    <!-- jsPDF pour export PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- html-docx-js pour export Word -->
+    <script src="https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.min.js"></script>
+    <style>
+        /* ===== RESET & VARIABLES ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #f4f7fc; --bg-card: #ffffff; --text: #1e2a3a; --text-secondary: #4a5a6e;
+            --border: #dce3ed; --shadow: 0 8px 24px rgba(0,0,0,0.06); --radius: 16px; --radius-sm: 10px;
+            --transition: 0.25s ease; --primary: #3b7ddb; --primary-hover: #2a5faf; --danger: #e74c5e;
+            --success: #2ecc71; --warning: #f39c12; --purple: #8e44ad;
+            --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --header-height: 64px; --nav-width: 72px;
+        }
+        .dark {
+            --bg: #121a26; --bg-card: #1e2a3a; --text: #e8edf4; --text-secondary: #a0b4cc;
+            --border: #2d3e54; --shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        body {
+            font-family: var(--font); background: var(--bg); color: var(--text);
+            transition: background var(--transition), color var(--transition);
+            min-height: 100vh; display: flex; flex-direction: column;
+        }
+        a, button { cursor: pointer; font-family: inherit; color: inherit; }
+        button { border: none; background: none; }
+        input, select, textarea {
+            font-family: inherit; font-size: 0.95rem; background: var(--bg); color: var(--text);
+            border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.6rem 0.9rem;
+            transition: border var(--transition); width: 100%;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,125,219,0.15);
+        }
+        textarea { resize: vertical; min-height: 80px; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+
+        /* ===== HEADER ===== */
+        .app-header {
+            height: var(--header-height); background: var(--bg-card); border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 1.5rem;
+            position: sticky; top: 0; z-index: 100; backdrop-filter: blur(12px);
+            background: rgba(255,255,255,0.85);
+        }
+        .dark .app-header { background: rgba(30,42,58,0.85); }
+        .app-header .logo { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.25rem; }
+        .app-header .logo i { color: var(--primary); font-size: 1.5rem; }
+        .header-actions { display: flex; align-items: center; gap: 0.8rem; }
+        .header-actions button {
+            width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 1.15rem; background: var(--bg); transition: background var(--transition);
+        }
+        .header-actions button:hover { background: var(--border); }
+        .header-actions .theme-toggle { font-size: 1.1rem; }
+
+        /* ===== LAYOUT ===== */
+        .app-layout { display: flex; flex: 1; min-height: calc(100vh - var(--header-height)); }
+
+        /* ===== SIDEBAR ===== */
+        .app-sidebar {
+            width: var(--nav-width); background: var(--bg-card); border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; align-items: center; padding: 1rem 0; gap: 0.4rem;
+            flex-shrink: 0; position: sticky; top: var(--header-height);
+            height: calc(100vh - var(--header-height)); overflow-y: auto; z-index: 50;
+        }
+        .app-sidebar .nav-item {
+            width: 52px; height: 52px; border-radius: var(--radius-sm); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; font-size: 0.6rem; gap: 0.15rem;
+            transition: all var(--transition); color: var(--text-secondary); position: relative;
+            border: none; background: transparent;
+        }
+        .app-sidebar .nav-item i { font-size: 1.25rem; }
+        .app-sidebar .nav-item span { font-size: 0.5rem; letter-spacing: 0.02em; opacity: 0.8; }
+        .app-sidebar .nav-item.active { background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(59,125,219,0.3); }
+        .app-sidebar .nav-item:hover:not(.active) { background: var(--bg); color: var(--text); }
+        .app-sidebar .nav-divider { width: 32px; height: 1px; background: var(--border); margin: 0.3rem 0; }
+
+        /* ===== MAIN CONTENT ===== */
+        .app-content { flex: 1; padding: 1.5rem 2rem; overflow-y: auto; max-height: calc(100vh - var(--header-height)); }
+        .page { display: none; animation: fadeIn 0.3s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+        .page-header h2 { font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: 0.6rem; }
+        .page-header h2 i { color: var(--primary); }
+        .page-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+        .btn {
+            padding: 0.55rem 1.2rem; border-radius: var(--radius-sm); font-weight: 600; font-size: 0.9rem;
+            transition: all var(--transition); display: inline-flex; align-items: center; gap: 0.5rem;
+            border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+        .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+        .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+        .btn-success:hover { background: #27ae60; border-color: #27ae60; }
+        .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+        .btn-danger:hover { background: #c0392b; border-color: #c0392b; }
+        .btn-warning { background: var(--warning); color: #fff; border-color: var(--warning); }
+        .btn-outline { background: transparent; border: 1px solid var(--border); }
+        .btn-sm { padding: 0.35rem 0.8rem; font-size: 0.8rem; }
+        .btn-xs { padding: 0.2rem 0.6rem; font-size: 0.7rem; }
+        .btn-icon { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+
+        /* ===== CARDS ===== */
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.2rem; margin-bottom: 1.5rem; }
+        .card {
+            background: var(--bg-card); border-radius: var(--radius); padding: 1.2rem 1.5rem; box-shadow: var(--shadow);
+            border: 1px solid var(--border); transition: all var(--transition);
+        }
+        .card:hover { box-shadow: 0 12px 32px rgba(0,0,0,0.07); }
+        .card-title {
+            font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary);
+            margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem;
+        }
+        .card-value { font-size: 1.8rem; font-weight: 700; }
+        .card-value small { font-size: 1rem; font-weight: 400; color: var(--text-secondary); margin-left: 0.3rem; }
+        .card-desc { font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.2rem; }
+
+        /* ===== TABLE / LIST ===== */
+        .list-item {
+            display: flex; align-items: center; justify-content: space-between; padding: 0.7rem 0;
+            border-bottom: 1px solid var(--border); gap: 0.8rem; flex-wrap: wrap;
+        }
+        .list-item:last-child { border-bottom: none; }
+        .list-item .info { display: flex; flex-direction: column; gap: 0.1rem; flex: 1; min-width: 140px; }
+        .list-item .info .title { font-weight: 600; }
+        .list-item .info .sub { font-size: 0.8rem; color: var(--text-secondary); }
+        .list-item .actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
+        .badge {
+            padding: 0.2rem 0.7rem; border-radius: 20px; font-size: 0.7rem; font-weight: 600; display: inline-block;
+        }
+        .badge-primary { background: rgba(59,125,219,0.15); color: var(--primary); }
+        .badge-success { background: rgba(46,204,113,0.15); color: var(--success); }
+        .badge-danger { background: rgba(231,76,94,0.15); color: var(--danger); }
+        .badge-warning { background: rgba(243,156,18,0.15); color: var(--warning); }
+        .badge-purple { background: rgba(142,68,173,0.15); color: var(--purple); }
+
+        /* ===== SCHEDULE ===== */
+        .schedule-container { overflow-x: auto; margin-top: 0.5rem; }
+        .schedule-grid {
+            display: grid; grid-template-columns: 60px repeat(7, 1fr); gap: 2px; min-width: 700px;
+            background: var(--border); border-radius: var(--radius-sm); overflow: hidden;
+        }
+        .schedule-grid .cell { background: var(--bg-card); padding: 0.3rem; min-height: 48px; position: relative; }
+        .schedule-grid .cell.header {
+            font-weight: 600; font-size: 0.7rem; text-align: center; padding: 0.5rem 0.2rem; background: var(--bg);
+            color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.03em;
+        }
+        .schedule-grid .cell.time {
+            font-size: 0.7rem; text-align: right; padding-right: 0.6rem; color: var(--text-secondary);
+            background: var(--bg); display: flex; align-items: center; justify-content: flex-end;
+        }
+        .schedule-event {
+            border-radius: 6px; padding: 0.2rem 0.4rem; font-size: 0.65rem; font-weight: 600; color: #fff;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: transform 0.15s;
+            height: 100%; min-height: 32px; display: flex; align-items: center; justify-content: center;
+            flex-direction: column; line-height: 1.2;
+        }
+        .schedule-event:hover { transform: scale(1.02); z-index: 2; }
+        .schedule-event .evt-time { font-weight: 400; opacity: 0.85; font-size: 0.55rem; }
+
+        /* ===== MODAL ===== */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(4px); z-index: 999;
+            display: none; align-items: center; justify-content: center; padding: 1.5rem;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-box {
+            background: var(--bg-card); border-radius: var(--radius); max-width: 600px; width: 100%;
+            max-height: 90vh; overflow-y: auto; padding: 1.8rem 2rem; box-shadow: 0 24px 64px rgba(0,0,0,0.2);
+            animation: modalIn 0.25s ease;
+        }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.96) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .modal-box .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+        .modal-box .modal-header h3 { font-size: 1.2rem; }
+        .modal-box .modal-close {
+            width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; background: var(--bg); transition: background var(--transition);
+        }
+        .modal-box .modal-close:hover { background: var(--border); }
+        .modal-box .form-group { margin-bottom: 1rem; }
+        .modal-box .form-group label {
+            display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: var(--text-secondary);
+        }
+        .modal-box .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+        .modal-box .form-actions { display: flex; gap: 0.6rem; justify-content: flex-end; margin-top: 1.2rem; flex-wrap: wrap; }
+
+        /* ===== DASHBOARD ===== */
+        .dashboard-stats {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;
+        }
+        .stat-card {
+            background: var(--bg-card); border-radius: var(--radius); padding: 1rem 1.2rem; border: 1px solid var(--border);
+            text-align: center;
+        }
+        .stat-card .number { font-size: 1.6rem; font-weight: 700; }
+        .stat-card .label {
+            font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.03em;
+        }
+        .today-events { display: flex; flex-direction: column; gap: 0.4rem; }
+        .today-event {
+            display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 0.8rem; background: var(--bg);
+            border-radius: var(--radius-sm); border-left: 4px solid var(--primary);
+        }
+        .today-event .evt-time { font-weight: 600; font-size: 0.8rem; min-width: 60px; }
+        .today-event .evt-title { font-weight: 500; }
+        .today-event .evt-sub { font-size: 0.75rem; color: var(--text-secondary); }
+
+        /* ===== SEARCH ===== */
+        .search-results { margin-top: 1rem; }
+        .search-results .result-group { margin-bottom: 1rem; }
+        .search-results .result-group h4 {
+            font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;
+            margin-bottom: 0.4rem;
+        }
+        .search-results .result-item {
+            padding: 0.5rem 0.8rem; background: var(--bg); border-radius: var(--radius-sm); margin-bottom: 0.3rem;
+            cursor: pointer; transition: background 0.15s; border-left: 3px solid var(--primary);
+        }
+        .search-results .result-item:hover { background: var(--border); }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 820px) {
+            .app-sidebar { width: 56px; }
+            .app-sidebar .nav-item { width: 44px; height: 44px; font-size: 0.5rem; }
+            .app-sidebar .nav-item i { font-size: 1rem; }
+            .app-sidebar .nav-item span { display: none; }
+            .app-content { padding: 1rem 1.2rem; }
+            .page-header h2 { font-size: 1.3rem; }
+            .modal-box { padding: 1.2rem; margin: 0.5rem; }
+            .modal-box .form-row { grid-template-columns: 1fr; }
+            .card-grid { grid-template-columns: 1fr; }
+            .dashboard-stats { grid-template-columns: repeat(2, 1fr); }
+            .schedule-grid { font-size: 0.6rem; min-width: 500px; }
+            .schedule-grid .cell { min-height: 36px; padding: 0.15rem; }
+            .schedule-event { font-size: 0.55rem; min-height: 24px; padding: 0.1rem 0.2rem; }
+            .schedule-event .evt-time { font-size: 0.45rem; }
+        }
+        @media (max-width: 480px) {
+            .app-header { padding: 0 0.8rem; }
+            .app-header .logo span { font-size: 1rem; }
+            .app-sidebar { width: 48px; }
+            .app-sidebar .nav-item { width: 38px; height: 38px; }
+            .app-sidebar .nav-item i { font-size: 0.9rem; }
+            .app-content { padding: 0.8rem; }
+            .page-header { flex-direction: column; align-items: stretch; }
+            .page-actions { justify-content: stretch; }
+            .page-actions .btn { flex: 1; justify-content: center; font-size: 0.8rem; padding: 0.4rem 0.8rem; }
+            .dashboard-stats { grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+            .stat-card .number { font-size: 1.2rem; }
+            .card-grid { grid-template-columns: 1fr; }
+            .schedule-grid { min-width: 400px; font-size: 0.5rem; }
+            .schedule-grid .cell { min-height: 28px; padding: 0.1rem; }
+            .schedule-event { font-size: 0.45rem; min-height: 20px; padding: 0.05rem 0.1rem; border-radius: 3px; }
+            .schedule-event .evt-time { display: none; }
+            .list-item { flex-direction: column; align-items: stretch; gap: 0.4rem; }
+            .list-item .actions { justify-content: flex-end; }
+            .modal-box { padding: 1rem; margin: 0.2rem; max-height: 95vh; }
+            .modal-box .form-row { grid-template-columns: 1fr; }
+        }
+
+        /* ===== MISC ===== */
+        .empty-state { text-align: center; padding: 2rem 1rem; color: var(--text-secondary); }
+        .empty-state i { font-size: 2.5rem; margin-bottom: 0.6rem; opacity: 0.3; }
+        .empty-state p { font-size: 0.95rem; }
+        .mt-1 { margin-top: 0.8rem; }
+        .mb-1 { margin-bottom: 0.8rem; }
+        .gap-1 { gap: 0.5rem; }
+        .flex-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+        .color-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+        .text-muted { color: var(--text-secondary); font-size: 0.85rem; }
+        .fw-600 { font-weight: 600; }
+        .w-full { width: 100%; }
+        .hidden { display: none !important; }
+
+        /* Toast */
+        .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 0.6rem; max-width: 360px; }
+        .toast {
+            background: var(--bg-card); color: var(--text); padding: 0.8rem 1.2rem; border-radius: var(--radius-sm);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.15); border-left: 4px solid var(--primary); animation: slideUp 0.3s ease;
+            font-size: 0.9rem;
+        }
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.warning { border-left-color: var(--warning); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Spinner */
+        .spinner {
+            display: inline-block; width: 20px; height: 20px; border: 3px solid rgba(0,0,0,0.1);
+            border-radius: 50%; border-top-color: var(--primary); animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- ===== HEADER ===== -->
+    <header class="app-header">
+        <div class="logo">
+            <i class="fas fa-graduation-cap"></i>
+            <span>EduGestion</span>
+        </div>
+        <div class="header-actions">
+            <button class="theme-toggle" id="themeToggle" title="Changer de thème"><i class="fas fa-moon"></i></button>
+            <button id="searchToggle" title="Recherche"><i class="fas fa-search"></i></button>
+        </div>
+    </header>
+
+    <!-- ===== LAYOUT ===== -->
+    <div class="app-layout">
+
+        <!-- SIDEBAR -->
+        <nav class="app-sidebar" id="sidebar">
+            <button class="nav-item active" data-page="dashboard"><i class="fas fa-th-large"></i><span>Accueil</span></button>
+            <button class="nav-item" data-page="schedule"><i class="fas fa-calendar-week"></i><span>Emploi</span></button>
+            <button class="nav-item" data-page="subjects"><i class="fas fa-book"></i><span>Matières</span></button>
+            <button class="nav-item" data-page="tasks"><i class="fas fa-tasks"></i><span>Devoirs</span></button>
+            <button class="nav-item" data-page="grades"><i class="fas fa-chart-simple"></i><span>Notes</span></button>
+            <button class="nav-item" data-page="quizzes"><i class="fas fa-question-circle"></i><span>Quiz</span></button>
+            <div class="nav-divider"></div>
+            <button class="nav-item" data-page="settings"><i class="fas fa-cog"></i><span>Données</span></button>
+        </nav>
+
+        <!-- CONTENT -->
+        <main class="app-content" id="appContent">
+
+            <!-- ===== PAGE : DASHBOARD ===== -->
+            <section class="page active" id="page-dashboard">
+                <div class="page-header">
+                    <h2><i class="fas fa-th-large"></i> Tableau de bord</h2>
+                    <div class="page-actions">
+                        <span class="text-muted" id="todayDate"></span>
+                    </div>
+                </div>
+
+                <div class="dashboard-stats" id="dashStats">
+                    <div class="stat-card"><div class="number" id="statSubjects">0</div><div class="label">Matières</div></div>
+                    <div class="stat-card"><div class="number" id="statChapters">0</div><div class="label">Chapitres</div></div>
+                    <div class="stat-card"><div class="number" id="statTasks">0</div><div class="label">Devoirs</div></div>
+                    <div class="stat-card"><div class="number" id="statGrades">0</div><div class="label">Notes</div></div>
+                    <div class="stat-card"><div class="number" id="statAvg">-</div><div class="label">Moyenne générale</div></div>
+                </div>
+
+                <div class="card-grid">
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-clock"></i> Cours du jour</div>
+                        <div id="todayCourses"><div class="empty-state"><p>Aucun cours aujourd'hui</p></div></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-calendar-plus"></i> Prochains événements</div>
+                        <div id="upcomingEvents"><div class="empty-state"><p>Aucun événement à venir</p></div></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-clipboard-list"></i> Devoirs à faire</div>
+                        <div id="pendingTasks"><div class="empty-state"><p>Aucun devoir en attente</p></div></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-star"></i> Dernières notes</div>
+                        <div id="recentGrades"><div class="empty-state"><p>Aucune note enregistrée</p></div></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-robot"></i> Génération rapide</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:0.4rem;">
+                        <button class="btn btn-primary btn-sm" onclick="quickAddDemoData()"><i class="fas fa-database"></i> Données de démonstration</button>
+                        <button class="btn btn-outline btn-sm" onclick="clearAllData()"><i class="fas fa-trash"></i> Réinitialiser</button>
+                        <button class="btn btn-warning btn-sm" onclick="openScannerModal()"><i class="fas fa-camera"></i> Numériser</button>
+                    </div>
+                    <p class="text-muted" style="margin-top:0.6rem;font-size:0.8rem;">Les données de démonstration vous donnent un aperçu immédiat de l'application.</p>
+                </div>
+            </section>
+
+            <!-- ===== PAGE : SCHEDULE ===== -->
+            <section class="page" id="page-schedule">
+                <div class="page-header">
+                    <h2><i class="fas fa-calendar-week"></i> Emploi du temps</h2>
+                    <div class="page-actions">
+                        <button class="btn btn-outline btn-sm" id="toggleScheduleView" onclick="toggleScheduleView()"><i class="fas fa-list"></i> Vue liste</button>
+                        <button class="btn btn-primary" onclick="openScheduleModal()"><i class="fas fa-plus"></i> Ajouter</button>
+                    </div>
+                </div>
+                <div class="schedule-container" id="scheduleContainer"></div>
+                <div id="scheduleListContainer" class="hidden"></div>
+            </section>
+
+            <!-- ===== PAGE : SUBJECTS ===== -->
+            <section class="page" id="page-subjects">
+                <div class="page-header">
+                    <h2><i class="fas fa-book"></i> Matières</h2>
+                    <div class="page-actions">
+                        <button class="btn btn-primary" onclick="openSubjectModal()"><i class="fas fa-plus"></i> Ajouter</button>
+                    </div>
+                </div>
+                <div id="subjectList"></div>
+            </section>
+
+            <!-- ===== PAGE : TASKS ===== -->
+            <section class="page" id="page-tasks">
+                <div class="page-header">
+                    <h2><i class="fas fa-tasks"></i> Devoirs &amp; Contrôles</h2>
+                    <div class="page-actions">
+                        <button class="btn btn-primary" onclick="openTaskModal()"><i class="fas fa-plus"></i> Ajouter</button>
+                    </div>
+                </div>
+                <div id="taskList"></div>
+            </section>
+
+            <!-- ===== PAGE : GRADES ===== -->
+            <section class="page" id="page-grades">
+                <div class="page-header">
+                    <h2><i class="fas fa-chart-simple"></i> Notes</h2>
+                    <div class="page-actions">
+                        <button class="btn btn-primary" onclick="openGradeModal()"><i class="fas fa-plus"></i> Ajouter</button>
+                    </div>
+                </div>
+                <div id="gradeSummary"></div>
+                <div id="gradeList" class="mt-1"></div>
+            </section>
+
+            <!-- ===== PAGE : QUIZZES ===== -->
+            <section class="page" id="page-quizzes">
+                <div class="page-header">
+                    <h2><i class="fas fa-question-circle"></i> Quiz</h2>
+                    <div class="page-actions">
+                        <button class="btn btn-primary" onclick="openQuizGenerator()"><i class="fas fa-wand-magic-sparkles"></i> Générer</button>
+                    </div>
+                </div>
+                <div id="quizList"></div>
+                <div id="quizPlayer" class="mt-1 hidden"></div>
+            </section>
+
+            <!-- ===== PAGE : SETTINGS ===== -->
+            <section class="page" id="page-settings">
+                <div class="page-header">
+                    <h2><i class="fas fa-cog"></i> Gestion des données</h2>
+                </div>
+                <div class="card-grid">
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-file-export"></i> Exporter</div>
+                        <p class="text-muted" style="margin-bottom:0.8rem;">Téléchargez toutes vos données en un fichier JSON.</p>
+                        <button class="btn btn-success" onclick="exportData()"><i class="fas fa-download"></i> Exporter</button>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-file-import"></i> Importer</div>
+                        <p class="text-muted" style="margin-bottom:0.8rem;">Restaurez vos données depuis un fichier JSON.</p>
+                        <input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="importData(event)" />
+                        <button class="btn btn-primary" onclick="document.getElementById('importFileInput').click()"><i class="fas fa-upload"></i> Importer</button>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-trash"></i> Réinitialiser</div>
+                        <p class="text-muted" style="margin-bottom:0.8rem;">Supprime toutes les données définitivement.</p>
+                        <button class="btn btn-danger" onclick="clearAllData()"><i class="fas fa-triangle-exclamation"></i> Tout supprimer</button>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-database"></i> Données de démonstration</div>
+                        <p class="text-muted" style="margin-bottom:0.8rem;">Charge des exemples pour découvrir l'application.</p>
+                        <button class="btn btn-warning" onclick="quickAddDemoData()"><i class="fas fa-cubes"></i> Charger</button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ===== MODAL ===== -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-box" id="modalBox">
+            <div class="modal-header">
+                <h3 id="modalTitle">Titre</h3>
+                <button class="modal-close" onclick="closeModal()"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <!-- ===== TOAST ===== -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // =====================================================================
+        //  STORAGE
+        // =====================================================================
+        const DB_KEY = 'edugestion_data';
+
+        function getDefaultData() {
+            return {
+                subjects: [],
+                chapters: [],
+                events: [],
+                tasks: [],
+                grades: [],
+                quizzes: [],
+                quizResults: [],
+                nextId: 1
+            };
+        }
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(DB_KEY);
+                if (!raw) return getDefaultData();
+                const data = JSON.parse(raw);
+                const def = getDefaultData();
+                for (const k in def)
+                    if (!(k in data)) data[k] = def[k];
+                return data;
+            } catch {
+                return getDefaultData();
+            }
+        }
+
+        function saveData(data) { localStorage.setItem(DB_KEY, JSON.stringify(data)); }
+        function getData() { return loadData(); }
+        function genId(data) { return data.nextId++; }
+        function getSubject(id, data) { return data.subjects.find(s => s.id === id); }
+        function getChapter(id, data) { return data.chapters.find(c => c.id === id); }
+        function getSubjectChapters(subjectId, data) { return data.chapters.filter(c => c.subjectId === subjectId); }
+        function getSubjectName(id, data) { const s = getSubject(id, data); return s ? s.name : 'Matière inconnue'; }
+        function getChapterTitle(id, data) { const c = getChapter(id, data); return c ? c.title : 'Chapitre inconnu'; }
+
+        // =====================================================================
+        //  TOAST
+        // =====================================================================
+        function toast(msg, type = 'info') {
+            const c = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = `toast ${type}`;
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+        }
+
+        // =====================================================================
+        //  MODAL
+        // =====================================================================
+        function openModal(title, bodyHTML, onSave) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalBody').innerHTML = bodyHTML;
+            document.getElementById('modalOverlay').classList.add('open');
+            const btn = document.getElementById('modalSaveBtn');
+            if (btn) btn.onclick = function() { if (onSave) onSave(); };
+            document.getElementById('modalOverlay').onclick = function(e) { if (e.target === this) closeModal(); };
+        }
+
+        function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+
+        // =====================================================================
+        //  NAVIGATION
+        // =====================================================================
+        document.querySelectorAll('.nav-item').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const page = this.dataset.page;
+                document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                document.getElementById('page-' + page).classList.add('active');
+                if (page === 'dashboard') renderDashboard();
+                if (page === 'schedule') renderSchedule();
+                if (page === 'subjects') renderSubjects();
+                if (page === 'tasks') renderTasks();
+                if (page === 'grades') renderGrades();
+                if (page === 'quizzes') renderQuizzes();
+            });
+        });
+
+        // =====================================================================
+        //  DASHBOARD
+        // =====================================================================
+        function renderDashboard() {
+            const data = getData();
+            const today = new Date();
+            const todayStr = today.toISOString().split('T')[0];
+            const dayOfWeek = today.getDay();
+
+            document.getElementById('todayDate').textContent = today.toLocaleDateString('fr-FR', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+
+            document.getElementById('statSubjects').textContent = data.subjects.length;
+            document.getElementById('statChapters').textContent = data.chapters.length;
+            document.getElementById('statTasks').textContent = data.tasks.filter(t => t.status !== 'termine').length;
+            document.getElementById('statGrades').textContent = data.grades.length;
+
+            const avg = computeOverallAverage(data);
+            document.getElementById('statAvg').textContent = avg !== null ? avg.toFixed(1) : '-';
+
+            const todayEvents = data.events.filter(e => e.day === (dayOfWeek === 0 ? 7 : dayOfWeek));
+            const tc = document.getElementById('todayCourses');
+            if (todayEvents.length === 0) {
+                tc.innerHTML = '<div class="empty-state"><p>Aucun cours aujourd\'hui</p></div>';
+            } else {
+                tc.innerHTML = todayEvents.map(e =>
+                    `<div class="today-event" style="border-left-color:${e.color || '#3b7ddb'}">
+                        <span class="evt-time">${e.startTime} - ${e.endTime}</span>
+                        <div><div class="evt-title">${e.title}</div>
+                        <div class="evt-sub">${getSubjectName(e.subjectId, data)}${e.room ? ' · '+e.room : ''}</div></div>
+                    </div>`
+                ).join('');
+            }
+
+            const upcoming = data.events.slice().sort((a, b) => {
+                const da = a.day === 7 ? 0 : a.day;
+                const db = b.day === 7 ? 0 : b.day;
+                return da - db || a.startTime.localeCompare(b.startTime);
+            }).slice(0, 5);
+            const ue = document.getElementById('upcomingEvents');
+            if (upcoming.length === 0) {
+                ue.innerHTML = '<div class="empty-state"><p>Aucun événement à venir</p></div>';
+            } else {
+                const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+                ue.innerHTML = upcoming.map(e =>
+                    `<div class="today-event" style="border-left-color:${e.color || '#3b7ddb'}">
+                        <span class="evt-time">${days[(e.day===7?0:e.day)-1]||'?'} ${e.startTime}</span>
+                        <div><div class="evt-title">${e.title}</div>
+                        <div class="evt-sub">${getSubjectName(e.subjectId, data)}</div></div>
+                    </div>`
+                ).join('');
+            }
+
+            const pending = data.tasks.filter(t => t.status !== 'termine').slice(0, 5);
+            const pt = document.getElementById('pendingTasks');
+            if (pending.length === 0) {
+                pt.innerHTML = '<div class="empty-state"><p>Aucun devoir en attente</p></div>';
+            } else {
+                pt.innerHTML = pending.map(t =>
+                    `<div class="today-event" style="border-left-color:${t.priority === 'urgente' ? '#e74c5e' : t.priority === 'importante' ? '#f39c12' : '#3b7ddb'}">
+                        <span class="evt-time">${t.date || '?'}</span>
+                        <div><div class="evt-title">${t.title}</div>
+                        <div class="evt-sub">${getSubjectName(t.subjectId, data)} · ${t.status === 'a_faire' ? 'À faire' : 'En cours'}</div></div>
+                    </div>`
+                ).join('');
+            }
+
+            const recent = data.grades.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+            const rg = document.getElementById('recentGrades');
+            if (recent.length === 0) {
+                rg.innerHTML = '<div class="empty-state"><p>Aucune note enregistrée</p></div>';
+            } else {
+                rg.innerHTML = recent.map(g => {
+                    const pct = g.maxScore > 0 ? (g.score / g.maxScore * 100) : 0;
+                    const color = pct >= 80 ? '#2ecc71' : pct >= 50 ? '#f39c12' : '#e74c5e';
+                    return `<div class="today-event" style="border-left-color:${color}">
+                        <span class="evt-time">${g.score}/${g.maxScore}</span>
+                        <div><div class="evt-title">${g.evaluationName}</div>
+                        <div class="evt-sub">${getSubjectName(g.subjectId, data)} · coeff ${g.coefficient || 1}</div></div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        // =====================================================================
+        //  SCHEDULE
+        // =====================================================================
+        let scheduleViewMode = 'grid'; // 'grid' or 'list'
+
+        function renderSchedule() {
+            const data = getData();
+            const container = document.getElementById('scheduleContainer');
+            const listContainer = document.getElementById('scheduleListContainer');
+
+            // Rendu grille
+            const hours = [];
+            for (let h = 7; h <= 20; h++) {
+                for (let m = 0; m < 60; m += 30) {
+                    hours.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`);
+                }
+            }
+            const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+            let gridHtml = `<div class="schedule-grid">`;
+            gridHtml += `<div class="cell header"></div>`;
+            for (const d of days) gridHtml += `<div class="cell header">${d}</div>`;
+            for (const t of hours) {
+                gridHtml += `<div class="cell time">${t}</div>`;
+                for (let d = 1; d <= 7; d++) {
+                    const evts = data.events.filter(e => e.day === d && e.startTime <= t && e.endTime > t);
+                    if (evts.length > 0) {
+                        const e = evts[0];
+                        const color = e.color || '#3b7ddb';
+                        gridHtml += `<div class="cell" style="padding:1px;">
+                            <div class="schedule-event" style="background:${color};" onclick="editEvent('${e.id}')">
+                                ${e.title}
+                                <span class="evt-time">${e.startTime} - ${e.endTime}</span>
+                            </div>
+                        </div>`;
+                    } else {
+                        gridHtml += `<div class="cell"></div>`;
+                    }
+                }
+            }
+            gridHtml += `</div>`;
+            container.innerHTML = gridHtml;
+
+            // Rendu liste (pour mobile)
+            let listHtml = '';
+            for (let d = 1; d <= 7; d++) {
+                const dayEvents = data.events.filter(e => e.day === d).sort((a,b) => a.startTime.localeCompare(b.startTime));
+                if (dayEvents.length > 0) {
+                    listHtml += `<h3 style="margin-top:1rem;">${days[d-1]}</h3>`;
+                    listHtml += dayEvents.map(e => `
+                        <div class="list-item" style="border-left:4px solid ${e.color}; padding-left:0.8rem;">
+                            <div class="info">
+                                <div class="title">${e.title}</div>
+                                <div class="sub">${e.startTime} - ${e.endTime} · ${getSubjectName(e.subjectId, data)}</div>
+                            </div>
+                            <div class="actions">
+                                <button class="btn btn-sm btn-outline" onclick="editEvent('${e.id}')"><i class="fas fa-pen"></i></button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+            if (listHtml === '') listHtml = '<div class="empty-state"><p>Aucun événement</p></div>';
+            listContainer.innerHTML = listHtml;
+
+            // Affichage selon le mode
+            if (scheduleViewMode === 'grid') {
+                container.classList.remove('hidden');
+                listContainer.classList.add('hidden');
+                document.getElementById('toggleScheduleView').innerHTML = '<i class="fas fa-list"></i> Vue liste';
+            } else {
+                container.classList.add('hidden');
+                listContainer.classList.remove('hidden');
+                document.getElementById('toggleScheduleView').innerHTML = '<i class="fas fa-th"></i> Vue grille';
+            }
+        }
+
+        function toggleScheduleView() {
+            scheduleViewMode = scheduleViewMode === 'grid' ? 'list' : 'grid';
+            renderSchedule();
+        }
+
+        // =====================================================================
+        //  SUBJECTS
+        // =====================================================================
+        function renderSubjects() {
+            const data = getData();
+            const list = document.getElementById('subjectList');
+            if (data.subjects.length === 0) {
+                list.innerHTML = `<div class="empty-state"><i class="fas fa-book"></i><p>Aucune matière. Cliquez sur "Ajouter" pour commencer.</p></div>`;
+                return;
+            }
+            list.innerHTML = data.subjects.map(s => {
+                const chapters = getSubjectChapters(s.id, data);
+                return `<div class="card" style="margin-bottom:0.8rem;border-left:4px solid ${s.color || '#3b7ddb'};">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                        <div>
+                            <strong style="font-size:1.1rem;">${s.name}</strong>
+                            <span class="text-muted" style="margin-left:0.6rem;">coeff ${s.coefficient || 1}</span>
+                            ${s.teacher ? `<span class="text-muted" style="margin-left:0.6rem;"><i class="fas fa-user"></i> ${s.teacher}</span>` : ''}
+                        </div>
+                        <div style="display:flex;gap:0.4rem;">
+                            <button class="btn btn-sm btn-outline" onclick="openSubjectModal('${s.id}')"><i class="fas fa-pen"></i></button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteSubject('${s.id}')"><i class="fas fa-trash"></i></button>
+                            <button class="btn btn-sm btn-primary" onclick="openChapterModal('${s.id}')"><i class="fas fa-plus"></i> Chap.</button>
+                            <button class="btn btn-sm btn-warning" onclick="openScannerModal(null, '${s.id}')"><i class="fas fa-camera"></i></button>
+                        </div>
+                    </div>
+                    ${s.description ? `<p class="text-muted" style="margin:0.3rem 0 0.6rem;">${s.description}</p>` : ''}
+                    <div style="margin-top:0.4rem;">
+                        ${chapters.length === 0 ? '<span class="text-muted" style="font-size:0.8rem;">Aucun chapitre</span>' :
+                        chapters.map(c => `<span class="badge badge-primary" style="margin-right:0.3rem;cursor:pointer;" onclick="viewChapter('${c.id}')">${c.title}</span>`).join('')}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function viewChapter(id) {
+            const data = getData();
+            const ch = getChapter(id, data);
+            if (!ch) return toast('Chapitre introuvable', 'error');
+            const sub = getSubject(ch.subjectId, data);
+            const content = ch.content || 'Aucun contenu.';
+            const exercises = ch.exercises || 'Aucun exercice.';
+            const corrections = ch.corrections || 'Aucune correction.';
+            openModal(
+                `${sub ? sub.name : ''} — ${ch.title}`,
+                `<div style="max-height:60vh;overflow-y:auto;">
+                    <div style="margin-bottom:0.8rem;"><strong>Contenu :</strong><div style="background:var(--bg);padding:0.8rem;border-radius:var(--radius-sm);margin-top:0.3rem;">${content}</div></div>
+                    <div style="margin-bottom:0.8rem;"><strong>Exercices :</strong><div style="background:var(--bg);padding:0.8rem;border-radius:var(--radius-sm);margin-top:0.3rem;white-space:pre-wrap;">${exercises}</div></div>
+                    <div style="margin-bottom:0.8rem;"><strong>Corrections :</strong><div style="background:var(--bg);padding:0.8rem;border-radius:var(--radius-sm);margin-top:0.3rem;white-space:pre-wrap;">${corrections}</div></div>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <button class="btn btn-primary btn-sm" onclick="closeModal();openChapterModal('${ch.subjectId}','${ch.id}')"><i class="fas fa-pen"></i> Modifier</button>
+                        <button class="btn btn-sm btn-outline" onclick="closeModal();exportChapterPDF('${ch.id}')"><i class="fas fa-file-pdf"></i> PDF</button>
+                        <button class="btn btn-sm btn-outline" onclick="closeModal();exportChapterWord('${ch.id}')"><i class="fas fa-file-word"></i> Word</button>
+                        <button class="btn btn-sm btn-outline" onclick="closeModal();generateQuizFromChapter('${ch.id}')"><i class="fas fa-wand-magic-sparkles"></i> Quiz</button>
+                        <button class="btn btn-sm btn-warning" onclick="closeModal();openScannerModal('${ch.id}')"><i class="fas fa-camera"></i> Numériser</button>
+                    </div>
+                </div>`,
+                null
+            );
+        }
+
+        function exportChapterPDF(chapterId) {
+            const data = getData();
+            const ch = getChapter(chapterId, data);
+            if (!ch) return toast('Chapitre introuvable', 'error');
+            const sub = getSubject(ch.subjectId, data);
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFontSize(16);
+            doc.text(`${sub ? sub.name : ''} - ${ch.title}`, 10, 15);
+            doc.setFontSize(12);
+            let y = 25;
+            // Contenu HTML (on convertit en texte basique pour l'instant, mais on peut améliorer)
+            const contentText = ch.content ? ch.content.replace(/<[^>]*>/g, ' ') : 'Aucun contenu';
+            doc.text('Contenu :', 10, y); y += 6;
+            const lines = doc.splitTextToSize(contentText, 180);
+            doc.text(lines, 10, y); y += lines.length * 5 + 5;
+            doc.text('Exercices :', 10, y); y += 6;
+            const exLines = doc.splitTextToSize(ch.exercises || 'Aucun', 180);
+            doc.text(exLines, 10, y); y += exLines.length * 5 + 5;
+            doc.text('Corrections :', 10, y); y += 6;
+            const corLines = doc.splitTextToSize(ch.corrections || 'Aucune', 180);
+            doc.text(corLines, 10, y);
+            doc.save(`${ch.title}.pdf`);
+            toast('Export PDF téléchargé', 'success');
+        }
+
+        function exportChapterWord(chapterId) {
+            const data = getData();
+            const ch = getChapter(chapterId, data);
+            if (!ch) return toast('Chapitre introuvable', 'error');
+            const sub = getSubject(ch.subjectId, data);
+            const html = `
+                <html>
+                <head><meta charset="UTF-8"><title>${ch.title}</title></head>
+                <body>
+                    <h1>${sub ? sub.name : ''} - ${ch.title}</h1>
+                    <h2>Contenu</h2>
+                    <div>${ch.content || 'Aucun contenu'}</div>
+                    <h2>Exercices</h2>
+                    <div>${ch.exercises || 'Aucun exercice'}</div>
+                    <h2>Corrections</h2>
+                    <div>${ch.corrections || 'Aucune correction'}</div>
+                </body>
+                </html>
+            `;
+            const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${ch.title}.doc`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toast('Export Word téléchargé', 'success');
+        }
+
+        // =====================================================================
+        //  TASKS
+        // =====================================================================
+        function renderTasks() {
+            const data = getData();
+            const list = document.getElementById('taskList');
+            if (data.tasks.length === 0) {
+                list.innerHTML = `<div class="empty-state"><i class="fas fa-tasks"></i><p>Aucun devoir ou contrôle. Ajoutez-en un !</p></div>`;
+                return;
+            }
+            const statusMap = { 'a_faire': 'À faire', 'en_cours': 'En cours', 'termine': 'Terminé' };
+            const priorityMap = { 'faible': 'Faible', 'normale': 'Normale', 'importante': 'Importante', 'urgente': 'Urgente' };
+            list.innerHTML = data.tasks.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(t => {
+                const pColor = t.priority === 'urgente' ? 'danger' : t.priority === 'importante' ? 'warning' : 'primary';
+                const sColor = t.status === 'termine' ? 'success' : t.status === 'en_cours' ? 'warning' : 'danger';
+                return `<div class="list-item" style="border-left:4px solid ${t.priority === 'urgente' ? '#e74c5e' : t.priority === 'importante' ? '#f39c12' : '#3b7ddb'};padding-left:0.8rem;">
+                    <div class="info">
+                        <div class="title">${t.title}</div>
+                        <div class="sub">${getSubjectName(t.subjectId, data)} ${t.chapterId ? '· '+getChapterTitle(t.chapterId, data) : ''} · ${t.date || 'Sans date'} ${t.time ? t.time : ''}</div>
+                        <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin-top:0.2rem;">
+                            <span class="badge badge-${sColor}">${statusMap[t.status] || t.status}</span>
+                            <span class="badge badge-${pColor}">${priorityMap[t.priority] || t.priority}</span>
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-sm btn-outline" onclick="toggleTaskStatus('${t.id}')"><i class="fas fa-check"></i></button>
+                        <button class="btn btn-sm btn-outline" onclick="openTaskModal('${t.id}')"><i class="fas fa-pen"></i></button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteTask('${t.id}')"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function toggleTaskStatus(id) {
+            const data = getData();
+            const t = data.tasks.find(x => x.id === id);
+            if (!t) return;
+            const map = { 'a_faire': 'en_cours', 'en_cours': 'termine', 'termine': 'a_faire' };
+            t.status = map[t.status] || 'a_faire';
+            saveData(data);
+            renderTasks();
+            toast(`Statut mis à jour : ${t.status}`, 'success');
+        }
+
+        function deleteTask(id) {
+            if (!confirm('Supprimer ce devoir ?')) return;
+            const data = getData();
+            data.tasks = data.tasks.filter(t => t.id !== id);
+            saveData(data);
+            renderTasks();
+            toast('Devoir supprimé', 'info');
+        }
+
+        // =====================================================================
+        //  GRADES
+        // =====================================================================
+        function renderGrades() {
+            const data = getData();
+            const list = document.getElementById('gradeList');
+            const summary = document.getElementById('gradeSummary');
+
+            const subMap = {};
+            data.subjects.forEach(s => { subMap[s.id] = { name: s.name, coeff: s.coefficient || 1, total: 0, count: 0, weightedSum: 0, coeffSum: 0 }; });
+            data.grades.forEach(g => {
+                const norm = g.maxScore > 0 ? (g.score / g.maxScore * 20) : 0;
+                const coeff = g.coefficient || 1;
+                if (subMap[g.subjectId]) {
+                    subMap[g.subjectId].total += norm * coeff;
+                    subMap[g.subjectId].coeffSum += coeff;
+                    subMap[g.subjectId].count++;
+                }
+            });
+            let summaryHtml = `<div class="card-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">`;
+            let overallTotal = 0, overallCoeff = 0;
+            for (const id in subMap) {
+                const s = subMap[id];
+                if (s.count > 0) {
+                    const avg = s.coeffSum > 0 ? s.total / s.coeffSum : 0;
+                    overallTotal += avg * s.coeff;
+                    overallCoeff += s.coeff;
+                    summaryHtml += `<div class="stat-card">
+                        <div class="number">${avg.toFixed(1)}</div>
+                        <div class="label">${s.name} (coeff ${s.coeff})</div>
+                    </div>`;
+                }
+            }
+            const overall = overallCoeff > 0 ? overallTotal / overallCoeff : null;
+            summaryHtml += `<div class="stat-card" style="background:var(--primary);color:#fff;border-color:var(--primary);">
+                <div class="number">${overall !== null ? overall.toFixed(1) : '-'}</div>
+                <div class="label" style="color:rgba(255,255,255,0.8);">Moyenne générale</div>
+            </div>`;
+            summaryHtml += `</div>`;
+            summary.innerHTML = summaryHtml;
+
+            if (data.grades.length === 0) {
+                list.innerHTML = `<div class="empty-state"><i class="fas fa-chart-simple"></i><p>Aucune note enregistrée.</p></div>`;
+                return;
+            }
+            list.innerHTML = data.grades.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(g => {
+                const pct = g.maxScore > 0 ? (g.score / g.maxScore * 100) : 0;
+                const color = pct >= 80 ? '#2ecc71' : pct >= 50 ? '#f39c12' : '#e74c5e';
+                return `<div class="list-item" style="border-left:4px solid ${color};padding-left:0.8rem;">
+                    <div class="info">
+                        <div class="title">${g.evaluationName}</div>
+                        <div class="sub">${getSubjectName(g.subjectId, data)} ${g.chapterId ? '· '+getChapterTitle(g.chapterId, data) : ''} · ${g.date || 'Sans date'} · coeff ${g.coefficient || 1}</div>
+                    </div>
+                    <div style="font-weight:700;font-size:1.1rem;">${g.score}/${g.maxScore}</div>
+                    <div class="actions">
+                        <button class="btn btn-sm btn-outline" onclick="openGradeModal('${g.id}')"><i class="fas fa-pen"></i></button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteGrade('${g.id}')"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function deleteGrade(id) {
+            if (!confirm('Supprimer cette note ?')) return;
+            const data = getData();
+            data.grades = data.grades.filter(g => g.id !== id);
+            saveData(data);
+            renderGrades();
+            toast('Note supprimée', 'info');
+        }
+
+        function computeOverallAverage(data) {
+            const subMap = {};
+            data.subjects.forEach(s => { subMap[s.id] = { coeff: s.coefficient || 1, total: 0, coeffSum: 0 }; });
+            data.grades.forEach(g => {
+                const norm = g.maxScore > 0 ? (g.score / g.maxScore * 20) : 0;
+                const coeff = g.coefficient || 1;
+                if (subMap[g.subjectId]) {
+                    subMap[g.subjectId].total += norm * coeff;
+                    subMap[g.subjectId].coeffSum += coeff;
+                }
+            });
+            let overallTotal = 0, overallCoeff = 0;
+            for (const id in subMap) {
+                const s = subMap[id];
+                if (s.coeffSum > 0) {
+                    const avg = s.total / s.coeffSum;
+                    overallTotal += avg * s.coeff;
+                    overallCoeff += s.coeff;
+                }
+            }
+            return overallCoeff > 0 ? overallTotal / overallCoeff : null;
+        }
+
+        // =====================================================================
+        //  QUIZZES
+        // =====================================================================
+        function renderQuizzes() {
+            const data = getData();
+            const list = document.getElementById('quizList');
+            const player = document.getElementById('quizPlayer');
+            player.classList.add('hidden');
+
+            if (data.quizzes.length === 0) {
+                list.innerHTML = `<div class="empty-state"><i class="fas fa-question-circle"></i><p>Aucun quiz. Générez-en un depuis un chapitre.</p></div>`;
+                return;
+            }
+            list.innerHTML = data.quizzes.map(q => {
+                const sub = getSubject(q.subjectId, data);
+                const ch = getChapter(q.chapterId, data);
+                const qCount = q.questions ? q.questions.length : 0;
+                return `<div class="list-item" style="border-left:4px solid ${sub?.color || '#3b7ddb'};padding-left:0.8rem;">
+                    <div class="info">
+                        <div class="title">${q.title || 'Quiz'}</div>
+                        <div class="sub">${sub ? sub.name : '?'} · ${ch ? ch.title : '?'} · ${qCount} questions</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-sm btn-primary" onclick="playQuiz('${q.id}')"><i class="fas fa-play"></i> Jouer</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteQuiz('${q.id}')"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function deleteQuiz(id) {
+            if (!confirm('Supprimer ce quiz ?')) return;
+            const data = getData();
+            data.quizzes = data.quizzes.filter(q => q.id !== id);
+            saveData(data);
+            renderQuizzes();
+            toast('Quiz supprimé', 'info');
+        }
+
+        function playQuiz(id) {
+            const data = getData();
+            const quiz = data.quizzes.find(q => q.id === id);
+            if (!quiz) return toast('Quiz introuvable', 'error');
+            const player = document.getElementById('quizPlayer');
+            player.classList.remove('hidden');
+
+            let html = `<div class="card"><h4>${quiz.title || 'Quiz'}</h4>`;
+            if (!quiz.questions || quiz.questions.length === 0) {
+                html += `<p class="text-muted">Ce quiz n'a pas de questions.</p>`;
+            } else {
+                html += `<div id="quizQuestions">`;
+                quiz.questions.forEach((q, idx) => {
+                    html += `<div style="margin-bottom:1.2rem;padding:0.8rem;background:var(--bg);border-radius:var(--radius-sm);">
+                        <div style="font-weight:600;margin-bottom:0.3rem;">Q${idx+1}: ${q.question}</div>`;
+                    if (q.type === 'qcm' && q.options) {
+                        html += `<div style="display:flex;flex-direction:column;gap:0.2rem;">`;
+                        q.options.forEach((opt, oi) => {
+                            html += `<label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;">
+                                <input type="radio" name="q_${idx}" value="${oi}" />
+                                ${opt}
+                            </label>`;
+                        });
+                        html += `</div>`;
+                    } else if (q.type === 'vrai_faux') {
+                        html += `<div style="display:flex;gap:0.6rem;margin-top:0.2rem;">
+                            <label style="display:flex;align-items:center;gap:0.3rem;"><input type="radio" name="q_${idx}" value="true" /> Vrai</label>
+                            <label style="display:flex;align-items:center;gap:0.3rem;"><input type="radio" name="q_${idx}" value="false" /> Faux</label>
+                        </div>`;
+                    } else {
+                        html += `<input type="text" placeholder="Votre réponse..." data-q="${idx}" class="short-answer" />`;
+                    }
+                    html += `</div>`;
+                });
+                html += `<button class="btn btn-success" onclick="submitQuiz('${quiz.id}')"><i class="fas fa-check"></i> Valider</button>`;
+                html += `<button class="btn btn-outline" onclick="document.getElementById('quizPlayer').classList.add('hidden')"><i class="fas fa-times"></i> Fermer</button>`;
+                html += `<div id="quizResult" style="margin-top:0.8rem;"></div>`;
+                html += `</div>`;
+            }
+            html += `</div>`;
+            player.innerHTML = html;
+            player.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function submitQuiz(quizId) {
+            const data = getData();
+            const quiz = data.quizzes.find(q => q.id === quizId);
+            if (!quiz) return toast('Quiz introuvable', 'error');
+
+            const questions = quiz.questions || [];
+            let correct = 0;
+            let total = 0;
+
+            questions.forEach((q, idx) => {
+                total++;
+                let userAnswer = null;
+                const radio = document.querySelector(`input[name="q_${idx}"]:checked`);
+                if (radio) userAnswer = radio.value;
+                else {
+                    const input = document.querySelector(`.short-answer[data-q="${idx}"]`);
+                    if (input) userAnswer = input.value.trim();
+                }
+
+                let isCorrect = false;
+                if (q.type === 'qcm') {
+                    isCorrect = userAnswer == q.answer;
+                } else if (q.type === 'vrai_faux') {
+                    isCorrect = userAnswer === String(q.answer);
+                } else {
+                    isCorrect = userAnswer && userAnswer.toLowerCase() === (q.answer || '').toLowerCase();
+                }
+                if (isCorrect) correct++;
+            });
+
+            const pct = total > 0 ? (correct / total * 100) : 0;
+            const resultDiv = document.getElementById('quizResult');
+            resultDiv.innerHTML = `
+                <div style="padding:0.8rem;background:${pct >= 70 ? 'rgba(46,204,113,0.15)' : pct >= 40 ? 'rgba(243,156,18,0.15)' : 'rgba(231,76,94,0.15)'};border-radius:var(--radius-sm);">
+                    <strong>Score : ${correct}/${total}</strong> (${pct.toFixed(0)}%)
+                    ${pct >= 70 ? ' 🎉 Bravo !' : pct >= 40 ? ' 💪 Continuez !' : ' 📚 Révisez !'}
+                </div>
+            `;
+
+            if (!data.quizResults) data.quizResults = [];
+            data.quizResults.push({
+                quizId: quiz.id,
+                score: correct,
+                total: total,
+                date: new Date().toISOString().split('T')[0]
+            });
+            saveData(data);
+            toast(`Score : ${correct}/${total}`, pct >= 70 ? 'success' : 'warning');
+        }
+
+        function generateQuizFromChapter(chapterId) {
+            const data = getData();
+            const ch = getChapter(chapterId, data);
+            if (!ch) return toast('Chapitre introuvable', 'error');
+
+            // Extraction de phrases à partir du contenu HTML (enlever les balises)
+            const contentText = ch.content ? ch.content.replace(/<[^>]*>/g, ' ') : '';
+            const sentences = contentText.split(/[.!?]+/).filter(s => s.trim().length > 10);
+
+            const questions = [];
+            if (sentences.length >= 3) {
+                const q = sentences[Math.floor(Math.random() * sentences.length)].trim();
+                const words = q.split(' ');
+                if (words.length > 4) {
+                    const choices = [];
+                    for (let i = 0; i < 4; i++) {
+                        const idx = Math.floor(Math.random() * sentences.length);
+                        choices.push(sentences[idx]?.trim() || q);
+                    }
+                    choices[0] = q;
+                    for (let i = choices.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [choices[i], choices[j]] = [choices[j], choices[i]];
+                    }
+                    questions.push({
+                        type: 'qcm',
+                        question: `Complétez : "${q}"`,
+                        options: choices,
+                        answer: 0
+                    });
+                }
+            }
+
+            if (sentences.length >= 2) {
+                const q = sentences[Math.floor(Math.random() * sentences.length)].trim();
+                questions.push({
+                    type: 'vrai_faux',
+                    question: `"${q}" est-ce vrai ?`,
+                    answer: Math.random() > 0.5
+                });
+            }
+
+            if (sentences.length >= 2) {
+                const q = sentences[Math.floor(Math.random() * sentences.length)].trim();
+                const words = q.split(' ');
+                const keyWord = words.length > 3 ? words[Math.floor(words.length / 2)] : 'réponse';
+                questions.push({
+                    type: 'reponse_courte',
+                    question: `Quel mot manque ? "... ${keyWord} ..."`,
+                    answer: keyWord
+                });
+            }
+
+            if (questions.length === 0) {
+                questions.push({
+                    type: 'reponse_courte',
+                    question: `Qu'avez-vous retenu de ce chapitre ?`,
+                    answer: 'révision'
+                });
+            }
+
+            const quiz = {
+                id: 'qz_' + Date.now(),
+                subjectId: ch.subjectId,
+                chapterId: ch.id,
+                title: `Quiz : ${ch.title}`,
+                questions: questions
+            };
+            data.quizzes.push(quiz);
+            saveData(data);
+            toast('Quiz généré !', 'success');
+            renderQuizzes();
+            setTimeout(() => playQuiz(quiz.id), 300);
+        }
+
+        // =====================================================================
+        //  SCANNER (OCR) avec prétraitement
+        // =====================================================================
+        function openScannerModal(chapterId = null, subjectId = null) {
+            const data = getData();
+            let preselectedChapter = chapterId ? getChapter(chapterId, data) : null;
+            let preselectedSubject = subjectId ? getSubject(subjectId, data) : (preselectedChapter ? getSubject(preselectedChapter.subjectId, data) : null);
+
+            const subjectOptions = data.subjects.map(s =>
+                `<option value="${s.id}" ${preselectedSubject && preselectedSubject.id === s.id ? 'selected' : ''}>${s.name}</option>`
+            ).join('');
+
+            let chapterOptions = '';
+            if (preselectedSubject) {
+                const chs = data.chapters.filter(c => c.subjectId === preselectedSubject.id);
+                chapterOptions = chs.map(c =>
+                    `<option value="${c.id}" ${preselectedChapter && preselectedChapter.id === c.id ? 'selected' : ''}>${c.title}</option>`
+                ).join('');
+            }
+
+            const html = `
+                <div class="form-group">
+                    <label>Images à numériser (plusieurs autorisées)</label>
+                    <input type="file" id="scanFiles" accept="image/*" multiple />
+                    <button class="btn btn-primary btn-sm" onclick="performOCRAndDisplay()" style="margin-top:0.4rem;"><i class="fas fa-camera"></i> Lancer l'OCR</button>
+                    <div id="ocrProgress" style="margin-top:0.3rem;"></div>
+                    <canvas id="preprocessCanvas" style="display:none;"></canvas>
+                </div>
+                <div class="form-group">
+                    <label>Texte extrait (modifiable)</label>
+                    <textarea id="ocrText" rows="6">${preselectedChapter ? preselectedChapter.content || '' : ''}</textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Matière</label>
+                        <select id="scanSubject" onchange="updateScanChapterOptions()">${subjectOptions}</select>
+                    </div>
+                    <div class="form-group">
+                        <label>Chapitre (ou nouveau)</label>
+                        <select id="scanChapter">${chapterOptions}</select>
+                        <input type="text" id="scanNewChapterTitle" placeholder="Nouveau chapitre (si non sélectionné)" style="margin-top:0.3rem;" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Type de contenu</label>
+                    <select id="scanContentType">
+                        <option value="content">Cours</option>
+                        <option value="exercises">Exercices</option>
+                        <option value="corrections">Corrections</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                    <button class="btn btn-primary" id="modalSaveBtn"><i class="fas fa-save"></i> Enregistrer</button>
+                </div>
+            `;
+
+            openModal('Numérisation OCR', html, () => {
+                saveScannedContent(chapterId);
+            });
+
+            window.updateScanChapterOptions = function() {
+                const sid = document.getElementById('scanSubject').value;
+                const d = getData();
+                const chs = d.chapters.filter(c => c.subjectId === sid);
+                const sel = document.getElementById('scanChapter');
+                sel.innerHTML = chs.map(c => `<option value="${c.id}">${c.title}</option>`).join('');
+            };
+        }
+
+        // Prétraitement d'image : conversion en niveaux de gris + contraste + redimensionnement
+        function preprocessImage(file, callback) {
+            const img = new Image();
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                img.onload = function() {
+                    const canvas = document.getElementById('preprocessCanvas');
+                    const maxDim = 2000; // limite pour éviter trop de mémoire
+                    let width = img.width;
+                    let height = img.height;
+                    if (width > maxDim || height > maxDim) {
+                        const ratio = Math.min(maxDim / width, maxDim / height);
+                        width = Math.round(width * ratio);
+                        height = Math.round(height * ratio);
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    // Appliquer filtre : niveaux de gris + contraste
+                    const imageData = ctx.getImageData(0, 0, width, height);
+                    const data = imageData.data;
+                    for (let i = 0; i < data.length; i += 4) {
+                        const gray = 0.34 * data[i] + 0.5 * data[i + 1] + 0.16 * data[i + 2];
+                        let val = gray;
+                        // Augmenter le contraste
+                        val = (val - 128) * 1.5 + 128;
+                        val = Math.max(0, Math.min(255, val));
+                        data[i] = data[i + 1] = data[i + 2] = val;
+                    }
+                    ctx.putImageData(imageData, 0, 0);
+                    const dataUrl = canvas.toDataURL('image/png');
+                    callback(dataUrl);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function performOCRAndDisplay() {
+            const fileInput = document.getElementById('scanFiles');
+            const files = fileInput.files;
+            if (!files || files.length === 0) {
+                toast('Veuillez sélectionner au moins une image.', 'error');
+                return;
+            }
+
+            const progressDiv = document.getElementById('ocrProgress');
+            progressDiv.innerHTML = `<div class="spinner"></div> Prétraitement et OCR en cours... (peut prendre quelques secondes)`;
+
+            let fullText = '';
+            try {
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    // Prétraitement puis OCR
+                    const preprocessedDataUrl = await new Promise((resolve) => {
+                        preprocessImage(file, resolve);
+                    });
+                    progressDiv.innerHTML = `OCR image ${i+1}/${files.length}...`;
+                    const result = await Tesseract.recognize(preprocessedDataUrl, 'fra', {
+                        logger: m => {
+                            if (m.status === 'recognizing text') {
+                                progressDiv.innerHTML = `OCR image ${i+1}/${files.length} : ${Math.round(m.progress * 100)}%`;
+                            }
+                        }
+                    });
+                    fullText += result.data.text + '\n\n';
+                }
+                progressDiv.innerHTML = '✅ OCR terminé !';
+                document.getElementById('ocrText').value = fullText.trim();
+                toast('Texte extrait avec succès !', 'success');
+            } catch (err) {
+                console.error(err);
+                progressDiv.innerHTML = '❌ Erreur lors de l\'OCR. Vérifiez la console.';
+                toast('Erreur OCR : ' + err.message, 'error');
+            }
+        }
+
+        function saveScannedContent(preselectedChapterId) {
+            const data = getData();
+            const text = document.getElementById('ocrText').value.trim();
+            if (!text) {
+                toast('Le texte est vide. Rien à enregistrer.', 'error');
+                return;
+            }
+
+            const subjectId = document.getElementById('scanSubject').value;
+            const chapterSelect = document.getElementById('scanChapter');
+            const newChapterTitle = document.getElementById('scanNewChapterTitle').value.trim();
+            let chapterId = chapterSelect.value;
+
+            if (newChapterTitle) {
+                const existing = data.chapters.find(c => c.subjectId === subjectId && c.title === newChapterTitle);
+                if (existing) {
+                    if (!confirm(`Un chapitre "${newChapterTitle}" existe déjà. Voulez-vous l'utiliser ?`)) {
+                        return;
+                    }
+                    chapterId = existing.id;
+                } else {
+                    const newChap = {
+                        id: 'chap_' + genId(data),
+                        subjectId: subjectId,
+                        title: newChapterTitle,
+                        content: '',
+                        exercises: '',
+                        corrections: ''
+                    };
+                    data.chapters.push(newChap);
+                    chapterId = newChap.id;
+                    toast(`Chapitre "${newChapterTitle}" créé.`, 'success');
+                }
+            } else if (!chapterId) {
+                toast('Veuillez sélectionner un chapitre existant ou en créer un nouveau.', 'error');
+                return;
+            }
+
+            const contentType = document.getElementById('scanContentType').value;
+            const chapter = data.chapters.find(c => c.id === chapterId);
+            if (!chapter) {
+                toast('Chapitre introuvable.', 'error');
+                return;
+            }
+
+            if (contentType === 'content') {
+                chapter.content = text;
+            } else if (contentType === 'exercises') {
+                chapter.exercises = text;
+            } else if (contentType === 'corrections') {
+                chapter.corrections = text;
+            }
+
+            saveData(data);
+            closeModal();
+            toast(`Contenu enregistré dans le chapitre "${chapter.title}" !`, 'success');
+            renderSubjects();
+            renderDashboard();
+        }
+
+        // =====================================================================
+        //  MODALS : SUBJECT
+        // =====================================================================
+        function openSubjectModal(id = null) {
+            const data = getData();
+            const sub = id ? getSubject(id, data) : null;
+            const isEdit = !!sub;
+            const colors = ['#3b7ddb', '#e74c5e', '#2ecc71', '#f39c12', '#8e44ad', '#1abc9c', '#e67e22', '#3498db', '#9b59b6', '#2c3e50'];
+            const colorOptions = colors.map(c =>
+                `<span class="cp-item ${sub && sub.color === c ? 'active' : ''}" style="background:${c};" onclick="document.querySelectorAll('.cp-item').forEach(el=>el.classList.remove('active'));this.classList.add('active');document.getElementById('subColor').value='${c}';"></span>`
+            ).join('');
+
+            const html = `
+                <input type="hidden" id="subId" value="${id || ''}" />
+                <div class="form-group"><label>Nom de la matière</label><input type="text" id="subName" value="${sub ? sub.name : ''}" placeholder="Ex: Mathématiques" required /></div>
+                <div class="form-group"><label>Couleur</label>
+                    <div class="color-picker-grid">${colorOptions}</div>
+                    <input type="hidden" id="subColor" value="${sub ? sub.color : '#3b7ddb'}" />
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Professeur</label><input type="text" id="subTeacher" value="${sub ? sub.teacher : ''}" placeholder="Nom du professeur" /></div>
+                    <div class="form-group"><label>Coefficient</label><input type="number" id="subCoeff" value="${sub ? sub.coefficient : 1}" min="0.5" step="0.5" /></div>
+                </div>
+                <div class="form-group"><label>Description</label><textarea id="subDesc" rows="2">${sub ? sub.description : ''}</textarea></div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                    <button class="btn btn-primary" id="modalSaveBtn"><i class="fas fa-save"></i> ${isEdit ? 'Modifier' : 'Créer'}</button>
+                </div>
+            `;
+
+            openModal(isEdit ? 'Modifier la matière' : 'Nouvelle matière', html, () => {
+                const name = document.getElementById('subName').value.trim();
+                if (!name) return toast('Le nom est requis', 'error');
+                const color = document.getElementById('subColor').value;
+                const teacher = document.getElementById('subTeacher').value.trim();
+                const coeff = parseFloat(document.getElementById('subCoeff').value) || 1;
+                const desc = document.getElementById('subDesc').value.trim();
+                const d = getData();
+
+                if (isEdit) {
+                    const s = getSubject(id, d);
+                    if (s) { s.name = name; s.color = color; s.teacher = teacher; s.coefficient = coeff; s.description = desc; }
+                    saveData(d);
+                    toast('Matière modifiée', 'success');
+                } else {
+                    d.subjects.push({
+                        id: 'sub_' + genId(d),
+                        name, color, teacher, coefficient: coeff, description: desc
+                    });
+                    saveData(d);
+                    toast('Matière créée', 'success');
+                }
+                closeModal();
+                renderSubjects();
+                renderDashboard();
+            });
+            setTimeout(() => {
+                document.querySelectorAll('.cp-item').forEach(el => {
+                    el.onclick = function() {
+                        document.querySelectorAll('.cp-item').forEach(e => e.classList.remove('active'));
+                        this.classList.add('active');
+                        document.getElementById('subColor').value = this.style.background;
+                    };
+                });
+            }, 50);
+        }
+
+        function deleteSubject(id) {
+            if (!confirm('Supprimer cette matière et tous ses chapitres ?')) return;
+            const data = getData();
+            data.subjects = data.subjects.filter(s => s.id !== id);
+            data.chapters = data.chapters.filter(c => c.subjectId !== id);
+            data.events = data.events.filter(e => e.subjectId !== id);
+            data.tasks = data.tasks.filter(t => t.subjectId !== id);
+            data.grades = data.grades.filter(g => g.subjectId !== id);
+            data.quizzes = data.quizzes.filter(q => q.subjectId !== id);
+            saveData(data);
+            renderSubjects();
+            renderDashboard();
+            toast('Matière supprimée', 'info');
+        }
+
+        // =====================================================================
+        //  MODALS : CHAPTER (avec éditeur Quill pour le contenu)
+        // =====================================================================
+        function openChapterModal(subjectId, chapterId = null) {
+            const data = getData();
+            const ch = chapterId ? getChapter(chapterId, data) : null;
+            const isEdit = !!ch;
+            const sub = getSubject(subjectId, data);
+
+            const html = `
+                <input type="hidden" id="chapSubjectId" value="${subjectId}" />
+                <input type="hidden" id="chapId" value="${chapterId || ''}" />
+                <div class="form-group"><label>Titre du chapitre</label><input type="text" id="chapTitle" value="${ch ? ch.title : ''}" placeholder="Ex: Fonctions" required /></div>
+                <div class="form-group"><label>Contenu du cours (éditeur riche)</label>
+                    <div id="quillEditor" style="height:250px;margin-bottom:1rem;"></div>
+                </div>
+                <div class="form-group"><label>Exercices</label><textarea id="chapExercises" rows="3">${ch ? ch.exercises : ''}</textarea></div>
+                <div class="form-group"><label>Corrections</label><textarea id="chapCorrections" rows="3">${ch ? ch.corrections : ''}</textarea></div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                    <button class="btn btn-primary" id="modalSaveBtn"><i class="fas fa-save"></i> ${isEdit ? 'Modifier' : 'Créer'}</button>
+                </div>
+            `;
+
+            openModal(isEdit ? 'Modifier le chapitre' : `Nouveau chapitre - ${sub ? sub.name : ''}`, html, () => {
+                const title = document.getElementById('chapTitle').value.trim();
+                if (!title) return toast('Le titre est requis', 'error');
+                // Récupérer le contenu HTML de Quill
+                const quill = window.quillEditor;
+                const content = quill ? quill.root.innerHTML : '';
+                const exercises = document.getElementById('chapExercises').value;
+                const corrections = document.getElementById('chapCorrections').value;
+                const d = getData();
+                const sid = document.getElementById('chapSubjectId').value;
+
+                if (isEdit) {
+                    const c = getChapter(chapterId, d);
+                    if (c) { c.title = title; c.content = content; c.exercises = exercises; c.corrections = corrections; }
+                    saveData(d);
+                    toast('Chapitre modifié', 'success');
+                } else {
+                    d.chapters.push({
+                        id: 'chap_' + genId(d),
+                        subjectId: sid,
+                        title,
+                        content,
+                        exercises,
+                        corrections
+                    });
+                    saveData(d);
+                    toast('Chapitre créé', 'success');
+                }
+                closeModal();
+                renderSubjects();
+                renderDashboard();
+            });
+
+            // Initialiser Quill après l'ouverture de la modale
+            setTimeout(() => {
+                if (window.quillEditor) {
+                    window.quillEditor.destroy();
+                    window.quillEditor = null;
+                }
+                window.quillEditor = new Quill('#quillEditor', {
+                    theme: 'snow',
+                    modules: {
+                        toolbar: [
+                            [{ 'header': [1, 2, 3, false] }],
+                            ['bold', 'italic', 'underline', 'strike'],
+                            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                            ['link', 'image'],
+                            [{ 'align': [] }],
+                            ['clean']
+                        ]
+                    },
+                    placeholder: 'Saisissez le cours ici...'
+                });
+                if (ch && ch.content) {
+                    window.quillEditor.root.innerHTML = ch.content;
+                }
+            }, 100);
+        }
+
+        // =====================================================================
+        //  MODALS : SCHEDULE EVENT
+        // =====================================================================
+        function openScheduleModal(id = null) {
+            const data = getData();
+            const evt = id ? data.events.find(e => e.id === id) : null;
+            const isEdit = !!evt;
+            const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+            const types = ['cours', 'activite', 'devoir', 'controle', 'examen', 'autre'];
+
+            const subjectOptions = data.subjects.map(s =>
+                `<option value="${s.id}" ${evt && evt.subjectId === s.id ? 'selected' : ''}>${s.name}</option>`).join('');
+
+            const dayOptions = days.map((d, i) =>
+                `<option value="${i+1}" ${evt && evt.day === i+1 ? 'selected' : ''}>${d}</option>`).join('');
+
+            const typeOptions = types.map(t =>
+                `<option value="${t}" ${evt && evt.type === t ? 'selected' : ''}>${t.charAt(0).toUpperCase()+t.slice(1)}</option>`
+                ).join('');
+
+            const html = `
+                <input type="hidden" id="evtId" value="${id || ''}" />
+                <div class="form-group"><label>Titre</label><input type="text" id="evtTitle" value="${evt ? evt.title : ''}" placeholder="Ex: Cours de maths" required /></div>
+                <div class="form-group"><label>Matière</label><select id="evtSubject">${subjectOptions}</select></div>
+                <div class="form-row">
+                    <div class="form-group"><label>Jour</label><select id="evtDay">${dayOptions}</select></div>
+                    <div class="form-group"><label>Type</label><select id="evtType">${typeOptions}</select></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Heure début</label><input type="time" id="evtStart" value="${evt ? evt.startTime : '08:00'}" step="60" /></div>
+                    <div class="form-group"><label>Heure fin</label><input type="time" id="evtEnd" value="${evt ? evt.endTime : '09:00'}" step="60" /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Salle</label><input type="text" id="evtRoom" value="${evt ? evt.room : ''}" placeholder="Salle 101" /></div>
+                    <div class="form-group"><label>Professeur</label><input type="text" id="evtTeacher" value="${evt ? evt.teacher : ''}" placeholder="Nom" /></div>
+                </div>
+                <div class="form-group"><label>Couleur</label>
+                    <div class="color-picker-grid" id="evtColorPicker">
+                        ${['#3b7ddb','#e74c5e','#2ecc71','#f39c12','#8e44ad','#1abc9c','#e67e22','#3498db','#9b59b6','#2c3e50'].map(c =>
+                            `<span class="cp-item ${evt && evt.color === c ? 'active' : ''}" style="background:${c};" data-color="${c}"></span>`
+                        ).join('')}
+                    </div>
+                    <input type="hidden" id="evtColor" value="${evt ? evt.color : '#3b7ddb'}" />
+                </div>
+                <div class="form-group"><label>Description</label><textarea id="evtDesc" rows="2">${evt ? evt.description : ''}</textarea></div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                    ${isEdit ? `<button class="btn btn-danger" onclick="deleteEvent('${id}')"><i class="fas fa-trash"></i> Supprimer</button>` : ''}
+                    ${isEdit ? `<button class="btn btn-outline" onclick="duplicateEvent('${id}')"><i class="fas fa-copy"></i> Dupliquer</button>` : ''}
+                    <button class="btn btn-primary" id="modalSaveBtn"><i class="fas fa-save"></i> ${isEdit ? 'Modifier' : 'Créer'}</button>
+                </div>
+            `;
+
+            openModal(isEdit ? 'Modifier l\'événement' : 'Nouvel événement', html, () => {
+                const title = document.getElementById('evtTitle').value.trim();
+                if (!title) return toast('Le titre est requis', 'error');
+                const subjectId = document.getElementById('evtSubject').value;
+                const day = parseInt(document.getElementById('evtDay').value);
+                const type = document.getElementById('evtType').value;
+                const startTime = document.getElementById('evtStart').value;
+                const endTime = document.getElementById('evtEnd').value;
+                const room = document.getElementById('evtRoom').value.trim();
+                const teacher = document.getElementById('evtTeacher').value.trim();
+                const color = document.getElementById('evtColor').value;
+                const description = document.getElementById('evtDesc').value.trim();
+
+                const d = getData();
+                if (isEdit) {
+                    const e = d.events.find(x => x.id === id);
+                    if (e) { e.title = title; e.subjectId = subjectId; e.day = day; e.type = type; e.startTime = startTime; e.endTime = endTime; e.room = room; e.teacher = teacher; e.color = color; e.description = description; }
+                    saveData(d);
+                    toast('Événement modifié', 'success');
+                } else {
+                    d.events.push({
+                        id: 'evt_' + genId(d),
+                        title, subjectId, day, type, startTime, endTime, room, teacher, color, description
+                    });
+                    saveData(d);
+                    toast('Événement créé', 'success');
+                }
+                closeModal();
+                renderSchedule();
+                renderDashboard();
+            });
+
+            setTimeout(() => {
+                document.querySelectorAll('#evtColorPicker .cp-item').forEach(el => {
+                    el.onclick = function() {
+                        document.querySelectorAll('#evtColorPicker .cp-item').forEach(e => e.classList.remove('active'));
+                        this.classList.add('active');
+                        document.getElementById('evtColor').value = this.dataset.color;
+                    };
+                });
+            }, 50);
+        }
+
+        function editEvent(id) { openScheduleModal(id); }
+
+        function deleteEvent(id) {
+            if (!confirm('Supprimer cet événement ?')) return;
+            const data = getData();
+            data.events = data.events.filter(e => e.id !== id);
+            saveData(data);
+            closeModal();
+            renderSchedule();
+            renderDashboard();
+            toast('Événement supprimé', 'info');
+        }
+
+        function duplicateEvent(id) {
+            const data = getData();
+            const evt = data.events.find(e => e.id === id);
+            if (!evt) return toast('Événement introuvable', 'error');
+            const newEvt = { ...evt, id: 'evt_' + genId(data) };
+            data.events.push(newEvt);
+            saveData(data);
+            closeModal();
+            renderSchedule();
+            renderDashboard();
+            toast('Événement dupliqué', 'success');
+        }
+
+        // =====================================================================
+        //  MODALS : TASK
+        // =====================================================================
+        function openTaskModal(id = null) {
+            const data = getData();
+            const task = id ? data.tasks.find(t => t.id === id) : null;
+            const isEdit = !!task;
+
+            const subjectOptions = data.subjects.map(s =>
+                `<option value="${s.id}" ${task && task.subjectId === s.id ? 'selected' : ''}>${s.name}</option>`).join('');
+            const chapterOptions = data.chapters.filter(c => c.subjectId === (task ? task.subjectId : data.subjects[0]?.id))
+                .map(c => `<option value="${c.id}" ${task && task.chapterId === c.id ? 'selected' : ''}>${c.title}</option>`)
+                .join('');
+            const statusOptions = ['a_faire', 'en_cours', 'termine'].map(s =>
+                `<option value="${s}" ${task && task.status === s ? 'selected' : ''}>${s.replace('_',' ').toUpperCase()}</option>`
+                ).join('');
+            const priorityOptions = ['faible', 'normale', 'importante', 'urgente'].map(p =>
+                `<option value="${p}" ${task && task.priority === p ? 'selected' : ''}>${p.charAt(0).toUpperCase()+p.slice(1)}</option>`
+                ).join('');
+
+            const html = `
+                <input type="hidden" id="taskId" value="${id || ''}" />
+                <div class="form-group"><label>Titre</label><input type="text" id="taskTitle" value="${task ? task.title : ''}" placeholder="Ex: Devoir sur les fonctions" required /></div>
+                <div class="form-group"><label>Description</label><textarea id="taskDesc" rows="2">${task ? task.description : ''}</textarea></div>
+                <div class="form-row">
+                    <div class="form-group"><label>Matière</label><select id="taskSubject" onchange="updateTaskChapterOptions()">${subjectOptions}</select></div>
+                    <div class="form-group"><label>Chapitre</label><select id="taskChapter">${chapterOptions}</select></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Date</label><input type="date" id="taskDate" value="${task ? task.date : ''}" /></div>
+                    <div class="form-group"><label>Heure</label><input type="time" id="taskTime" value="${task ? task.time : ''}" /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Statut</label><select id="taskStatus">${statusOptions}</select></div>
+                    <div class="form-group"><label>Priorité</label><select id="taskPriority">${priorityOptions}</select></div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                    ${isEdit ? `<button class="btn btn-danger" onclick="deleteTask('${id}')"><i class="fas fa-trash"></i> Supprimer</button>` : ''}
+                    <button class="btn btn-primary" id="modalSaveBtn"><i class="fas fa-save"></i> ${isEdit ? 'Modifier' : 'Créer'}</button>
+                </div>
+            `;
+
+            openModal(isEdit ? 'Modifier le devoir' : 'Nouveau devoir', html, () => {
+                const title = document.getElementById('taskTitle').value.trim();
+                if (!title) return toast('Le titre est requis', 'error');
+                const description = document.getElementById('taskDesc').value.trim();
+                const subjectId = document.getElementById('taskSubject').value;
+                const chapterId = document.getElementById('taskChapter').value;
+                const date = document.getElementById('taskDate').value;
+                const time = document.getElementById('taskTime').value;
+                const status = document.getElementById('taskStatus').value;
+                const priority = document.getElementById('taskPriority').value;
+
+                const d = getData();
+                if (isEdit) {
+                    const t = d.tasks.find(x => x.id === id);
+                    if (t) { t.title = title; t.description = description; t.subjectId = subjectId; t.chapterId = chapterId; t.date = date; t.time = time; t.status = status; t.priority = priority; }
+                    saveData(d);
+                    toast('Devoir modifié', 'success');
+                } else {
+                    d.tasks.push({
+                        id: 'task_' + genId(d),
+                        title, description, subjectId, chapterId, date, time, status: status || 'a_faire', priority: priority || 'normale'
+                    });
+                    saveData(d);
+                    toast('Devoir créé', 'success');
+                }
+                closeModal();
+                renderTasks();
+                renderDashboard();
+            });
+
+            window.updateTaskChapterOptions = function() {
+                const sid = document.getElementById('taskSubject').value;
+                const d = getData();
+                const chs = d.chapters.filter(c => c.subjectId === sid);
+                const sel = document.getElementById('taskChapter');
+                sel.innerHTML = chs.map(c => `<option value="${c.id}">${c.title}</option>`).join('');
+            };
+            setTimeout(() => {
+                const sel = document.getElementById('taskSubject');
+                if (sel) sel.onchange = window.updateTaskChapterOptions;
+            }, 50);
+        }
+
+        // =====================================================================
+        //  MODALS : GRADE
+        // =====================================================================
+        function openGradeModal(id = null) {
+            const data = getData();
+            const grade = id ? data.grades.find(g => g.id === id) : null;
+            const isEdit = !!grade;
+
+            const subjectOptions = data.subjects.map(s =>
+                `<option value="${s.id}" ${grade && grade.subjectId === s.id ? 'selected' : ''}>${s.name}</option>`).join('');
+            const chapterOptions = data.chapters.filter(c => c.subjectId === (grade ? grade.subjectId : data.subjects[0]?.id))
+                .map(c => `<option value="${c.id}" ${grade && grade.chapterId === c.id ? 'selected' : ''}>${c.title}</option>`)
+                .join('');
+
+            const html = `
+                <input type="hidden" id="gradeId" value="${id || ''}" />
+                <div class="form-group"><label>Nom de l'évaluation</label><input type="text" id="gradeName" value="${grade ? grade.evaluationName : ''}" placeholder="Ex: Contrôle sur les fonctions" required /></div>
+                <div class="form-row">
+                    <div class="form-group"><label>Matière</label><select id="gradeSubject" onchange="updateGradeChapterOptions()">${subjectOptions}</select></div>
+                    <div class="form-group"><label>Chapitre</label><select id="gradeChapter">${chapterOptions}</select></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Note obtenue</label><input type="number" id="gradeScore" value="${grade ? grade.score : ''}" step="0.01" min="0" required /></div>
+                    <div class="form-group"><label>Note maximale</label><input type="number" id="gradeMax" value="${grade ? grade.maxScore : 20}" step="0.5" min="0.5" required /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Coefficient</label><input type="number" id="gradeCoeff" value="${grade ? grade.coefficient : 1}" step="0.5" min="0.5" /></div>
+                    <div class="form-group"><label>Date</label><input type="date" id="gradeDate" value="${grade ? grade.date : ''}" /></div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                    ${isEdit ? `<button class="btn btn-danger" onclick="deleteGrade('${id}')"><i class="fas fa-trash"></i> Supprimer</button>` : ''}
+                    <button class="btn btn-primary" id="modalSaveBtn"><i class="fas fa-save"></i> ${isEdit ? 'Modifier' : 'Ajouter'}</button>
+                </div>
+            `;
+
+            openModal(isEdit ? 'Modifier la note' : 'Nouvelle note', html, () => {
+                const evaluationName = document.getElementById('gradeName').value.trim();
+                if (!evaluationName) return toast('Le nom est requis', 'error');
+                const subjectId = document.getElementById('gradeSubject').value;
+                const chapterId = document.getElementById('gradeChapter').value;
+                const score = parseFloat(document.getElementById('gradeScore').value);
+                const maxScore = parseFloat(document.getElementById('gradeMax').value);
+                const coefficient = parseFloat(document.getElementById('gradeCoeff').value) || 1;
+                const date = document.getElementById('gradeDate').value;
+
+                if (isNaN(score) || isNaN(maxScore) || maxScore <= 0) return toast('Notes invalides', 'error');
+
+                const d = getData();
+                if (isEdit) {
+                    const g = d.grades.find(x => x.id === id);
+                    if (g) { g.evaluationName = evaluationName; g.subjectId = subjectId; g.chapterId = chapterId; g.score = score; g.maxScore = maxScore; g.coefficient = coefficient; g.date = date; }
+                    saveData(d);
+                    toast('Note modifiée', 'success');
+                } else {
+                    d.grades.push({
+                        id: 'grade_' + genId(d),
+                        evaluationName, subjectId, chapterId, score, maxScore, coefficient, date
+                    });
+                    saveData(d);
+                    toast('Note ajoutée', 'success');
+                }
+                closeModal();
+                renderGrades();
+                renderDashboard();
+            });
+
+            window.updateGradeChapterOptions = function() {
+                const sid = document.getElementById('gradeSubject').value;
+                const d = getData();
+                const chs = d.chapters.filter(c => c.subjectId === sid);
+                const sel = document.getElementById('gradeChapter');
+                sel.innerHTML = chs.map(c => `<option value="${c.id}">${c.title}</option>`).join('');
+            };
+            setTimeout(() => {
+                const sel = document.getElementById('gradeSubject');
+                if (sel) sel.onchange = window.updateGradeChapterOptions;
+            }, 50);
+        }
+
+        // =====================================================================
+        //  QUIZ GENERATOR
+        // =====================================================================
+        function openQuizGenerator() {
+            const data = getData();
+            const subjectOptions = data.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+            const html = `
+                <div class="form-group"><label>Matière</label>
+                    <select id="genSubject" onchange="updateGenChapterOptions()">${subjectOptions}</select>
+                </div>
+                <div class="form-group"><label>Chapitre</label>
+                    <select id="genChapter"></select>
+                </div>
+                <div class="form-group"><label>Nombre de questions (max 10)</label>
+                    <input type="number" id="genCount" value="5" min="1" max="10" />
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                    <button class="btn btn-primary" id="modalSaveBtn"><i class="fas fa-wand-magic-sparkles"></i> Générer</button>
+                </div>
+            `;
+
+            openModal('Générer un quiz', html, () => {
+                const sid = document.getElementById('genSubject').value;
+                const cid = document.getElementById('genChapter').value;
+                const count = parseInt(document.getElementById('genCount').value) || 5;
+
+                const d = getData();
+                const ch = getChapter(cid, d);
+                if (!ch) return toast('Chapitre introuvable', 'error');
+
+                const contentText = ch.content ? ch.content.replace(/<[^>]*>/g, ' ') : '';
+                const sentences = contentText.split(/[.!?]+/).filter(s => s.trim().length > 10);
+
+                const questions = [];
+                const types = ['qcm', 'vrai_faux', 'reponse_courte'];
+
+                for (let i = 0; i < Math.min(count, 10); i++) {
+                    const type = types[i % types.length];
+                    let q = { type, question: '', answer: '' };
+
+                    if (type === 'qcm' && sentences.length >= 3) {
+                        const text = sentences[i % sentences.length]?.trim() || 'Question';
+                        const options = [];
+                        for (let j = 0; j < 4; j++) {
+                            const idx = (i + j) % sentences.length;
+                            options.push(sentences[idx]?.trim() || text);
+                        }
+                        options[0] = text;
+                        q.question = `Parmi ces phrases, laquelle est correcte ?`;
+                        q.options = options;
+                        q.answer = 0;
+                    } else if (type === 'vrai_faux' && sentences.length >= 2) {
+                        const text = sentences[i % sentences.length]?.trim() || 'Affirmation';
+                        q.question = `"${text}" est-ce vrai ?`;
+                        q.answer = i % 2 === 0;
+                    } else {
+                        const text = sentences[i % sentences.length]?.trim() || 'Quel est le sujet principal ?';
+                        const words = text.split(' ');
+                        const key = words.length > 3 ? words[Math.floor(words.length / 2)] : 'réponse';
+                        q.question = `Quel mot clé complète : "... ${key} ..." ?`;
+                        q.answer = key;
+                    }
+                    questions.push(q);
+                }
+
+                if (questions.length === 0) {
+                    questions.push({
+                        type: 'reponse_courte',
+                        question: 'Qu\'avez-vous retenu de ce chapitre ?',
+                        answer: 'révision'
+                    });
+                }
+
+                const quiz = {
+                    id: 'qz_' + genId(d),
+                    subjectId: sid,
+                    chapterId: cid,
+                    title: `Quiz : ${ch.title}`,
+                    questions: questions
+                };
+                d.quizzes.push(quiz);
+                saveData(d);
+                closeModal();
+                toast('Quiz généré avec succès !', 'success');
+                renderQuizzes();
+                setTimeout(() => playQuiz(quiz.id), 400);
+            });
+
+            window.updateGenChapterOptions = function() {
+                const sid = document.getElementById('genSubject').value;
+                const d = getData();
+                const chs = d.chapters.filter(c => c.subjectId === sid);
+                const sel = document.getElementById('genChapter');
+                sel.innerHTML = chs.map(c => `<option value="${c.id}">${c.title}</option>`).join('');
+            };
+            setTimeout(window.updateGenChapterOptions, 50);
+        }
+
+        // =====================================================================
+        //  DEMO DATA
+        // =====================================================================
+        function quickAddDemoData() {
+            if (!confirm('Charger des données de démonstration ? (efface les données actuelles)')) return;
+            const data = getDefaultData();
+
+            const math = { id: 'sub_demo1', name: 'Mathématiques', color: '#3b7ddb', teacher: 'M. Dupont', coefficient: 3, description: 'Algèbre, analyse, géométrie' };
+            const fr = { id: 'sub_demo2', name: 'Français', color: '#8e44ad', teacher: 'Mme Martin', coefficient: 2, description: 'Littérature, grammaire' };
+            const eng = { id: 'sub_demo3', name: 'Anglais', color: '#2ecc71', teacher: 'Mme Smith', coefficient: 2, description: 'Grammaire, vocabulaire' };
+            data.subjects = [math, fr, eng];
+
+            data.chapters = [
+                { id: 'chap_d1', subjectId: math.id, title: 'Fonctions linéaires',
+                    content: '<p>Une fonction linéaire est de la forme <strong>f(x) = ax + b</strong>. Le coefficient <em>a</em> est la pente. Le terme <em>b</em> est l\'ordonnée à l\'origine. Exemple : f(x) = 2x + 3</p>',
+                    exercises: '1. Calculer f(2) pour f(x) = 3x - 1\n2. Trouver la pente de f(x) = -x + 5',
+                    corrections: '1. f(2) = 3*2 - 1 = 5\n2. Pente = -1' },
+                { id: 'chap_d2', subjectId: math.id, title: 'Dérivation',
+                    content: '<p>La dérivée d\'une fonction mesure sa variation instantanée. Pour f(x) = x², f\'(x) = 2x.</p>',
+                    exercises: 'Dériver f(x) = 3x² - 2x + 1', corrections: 'f\'(x) = 6x - 2' },
+                { id: 'chap_d3', subjectId: fr.id, title: 'Le roman réaliste',
+                    content: '<p>Le roman réaliste cherche à représenter la réalité sociale. <strong>Balzac</strong> est un auteur majeur.</p>',
+                    exercises: 'Citez deux auteurs réalistes.', corrections: 'Balzac, Flaubert' },
+                { id: 'chap_d4', subjectId: eng.id, title: 'Present Perfect',
+                    content: '<p>Le Present Perfect se forme avec <em>have/has + participe passé</em>. Il exprime une action passée avec un lien avec le présent.</p>',
+                    exercises: 'Conjuguez "to go" au Present Perfect.', corrections: 'I have gone, you have gone, etc.' }
+            ];
+
+            data.events = [
+                { id: 'evt_d1', title: 'Cours de maths', subjectId: math.id, day: 1, type: 'cours', startTime: '09:00', endTime: '10:30', room: 'Salle 101', teacher: 'M. Dupont', color: '#3b7ddb', description: 'Fonctions' },
+                { id: 'evt_d2', title: 'Cours de français', subjectId: fr.id, day: 1, type: 'cours', startTime: '10:45', endTime: '12:15', room: 'Salle 203', teacher: 'Mme Martin', color: '#8e44ad', description: 'Roman réaliste' },
+                { id: 'evt_d3', title: 'Cours d\'anglais', subjectId: eng.id, day: 2, type: 'cours', startTime: '09:00', endTime: '10:30', room: 'Salle 302', teacher: 'Mme Smith', color: '#2ecc71', description: 'Present Perfect' },
+                { id: 'evt_d4', title: 'Contrôle de maths', subjectId: math.id, day: 4, type: 'controle', startTime: '14:00', endTime: '16:00', room: 'Salle 101', teacher: 'M. Dupont', color: '#e74c5e', description: 'Chapitre sur les fonctions' },
+                { id: 'evt_d5', title: 'Atelier de français', subjectId: fr.id, day: 5, type: 'activite', startTime: '13:30', endTime: '15:00', room: 'Bibliothèque', teacher: 'Mme Martin', color: '#8e44ad', description: 'Lecture critique' }
+            ];
+
+            data.tasks = [
+                { id: 'task_d1', title: 'Devoir de maths', description: 'Exercices sur les fonctions p.45', date: '2026-08-22', time: '23:59', priority: 'importante', status: 'a_faire', subjectId: math.id, chapterId: 'chap_d1' },
+                { id: 'task_d2', title: 'Résumé de français', description: 'Résumer le chapitre sur le réalisme', date: '2026-08-24', time: '18:00', priority: 'normale', status: 'a_faire', subjectId: fr.id, chapterId: 'chap_d3' },
+                { id: 'task_d3', title: 'Exercices d\'anglais', description: 'Conjuguer 10 verbes au Present Perfect', date: '2026-08-20', time: '20:00', priority: 'faible', status: 'termine', subjectId: eng.id, chapterId: 'chap_d4' }
+            ];
+
+            data.grades = [
+                { id: 'grade_d1', subjectId: math.id, chapterId: 'chap_d1', evaluationName: 'Contrôle fonctions', score: 15, maxScore: 20, coefficient: 2, date: '2026-08-10' },
+                { id: 'grade_d2', subjectId: math.id, chapterId: 'chap_d2', evaluationName: 'Devoir dérivation', score: 12, maxScore: 20, coefficient: 1, date: '2026-08-17' },
+                { id: 'grade_d3', subjectId: fr.id, chapterId: 'chap_d3', evaluationName: 'Dissertation réaliste', score: 16, maxScore: 20, coefficient: 2, date: '2026-08-12' },
+                { id: 'grade_d4', subjectId: eng.id, chapterId: 'chap_d4', evaluationName: 'Test Present Perfect', score: 18, maxScore: 20, coefficient: 1, date: '2026-08-14' }
+            ];
+
+            saveData(data);
+            toast('Données de démonstration chargées !', 'success');
+            renderDashboard();
+            renderSchedule();
+            renderSubjects();
+            renderTasks();
+            renderGrades();
+            renderQuizzes();
+            document.querySelector('.nav-item[data-page="dashboard"]').click();
+        }
+
+        // =====================================================================
+        //  CLEAR DATA
+        // =====================================================================
+        function clearAllData() {
+            if (!confirm('⚠️ Supprimer TOUTES les données ? Cette action est irréversible.')) return;
+            if (!confirm('Confirmer la suppression définitive ?')) return;
+            saveData(getDefaultData());
+            toast('Toutes les données ont été supprimées', 'error');
+            renderDashboard();
+            renderSchedule();
+            renderSubjects();
+            renderTasks();
+            renderGrades();
+            renderQuizzes();
+        }
+
+        // =====================================================================
+        //  EXPORT / IMPORT
+        // =====================================================================
+        function exportData() {
+            const data = getData();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'mes-donnees.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            toast('Export terminé !', 'success');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    const def = getDefaultData();
+                    for (const k in def)
+                        if (!(k in data)) data[k] = def[k];
+                    if (!data.subjects || !data.chapters || !data.events || !data.tasks || !data.grades || !data.quizzes)
+                        throw new Error('Structure invalide');
+                    saveData(data);
+                    toast('Données importées avec succès !', 'success');
+                    renderDashboard();
+                    renderSchedule();
+                    renderSubjects();
+                    renderTasks();
+                    renderGrades();
+                    renderQuizzes();
+                } catch (err) {
+                    toast('Erreur : fichier JSON invalide', 'error');
+                    console.error(err);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // =====================================================================
+        //  THEME
+        // =====================================================================
+        document.getElementById('themeToggle').addEventListener('click', function() {
+            document.body.classList.toggle('dark');
+            const icon = this.querySelector('i');
+            if (document.body.classList.contains('dark')) {
+                icon.className = 'fas fa-sun';
+            } else {
+                icon.className = 'fas fa-moon';
+            }
+        });
+
+        // =====================================================================
+        //  SEARCH (barre dans le header)
+        // =====================================================================
+        document.getElementById('searchToggle').addEventListener('click', function() {
+            // Ouvre une modale de recherche avec un champ de saisie
+            const html = `
+                <div class="form-group">
+                    <label>Recherche globale</label>
+                    <input type="text" id="searchInput" placeholder="Rechercher..." oninput="performSearch(this.value)" autofocus />
+                </div>
+                <div id="searchResults" class="search-results"></div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" onclick="closeModal()">Fermer</button>
+                </div>
+            `;
+            openModal('🔍 Recherche', html, null);
+            // Masquer le bouton de sauvegarde (il n'y en a pas)
+            const saveBtn = document.getElementById('modalSaveBtn');
+            if (saveBtn) saveBtn.style.display = 'none';
+            // Focus sur le champ
+            setTimeout(() => document.getElementById('searchInput')?.focus(), 100);
+        });
+
+        function performSearch(term) {
+            const resultsDiv = document.getElementById('searchResults');
+            if (!resultsDiv) return;
+            if (!term || term.trim().length < 2) {
+                resultsDiv.innerHTML = '<p class="text-muted">Saisissez au moins 2 caractères.</p>';
+                return;
+            }
+            const data = getData();
+            const results = [];
+            const lower = term.toLowerCase();
+
+            data.subjects.forEach(s => {
+                if (s.name.toLowerCase().includes(lower) || (s.teacher && s.teacher.toLowerCase().includes(lower)))
+                    results.push({ type: 'Matière', label: s.name, desc: s.teacher || '', id: s.id, page: 'subjects' });
+            });
+            data.chapters.forEach(c => {
+                const sub = getSubject(c.subjectId, data);
+                if (c.title.toLowerCase().includes(lower) || (c.content && c.content.replace(/<[^>]*>/g, ' ').toLowerCase().includes(lower))) {
+                    results.push({ type: 'Chapitre', label: c.title, desc: sub ? sub.name : '', id: c.id, page: 'subjects' });
+                }
+            });
+            data.events.forEach(e => {
+                if (e.title.toLowerCase().includes(lower) || (e.description && e.description.toLowerCase().includes(lower))) {
+                    results.push({ type: 'Événement', label: e.title, desc: `${e.startTime} - ${e.endTime}`, id: e.id, page: 'schedule' });
+                }
+            });
+            data.tasks.forEach(t => {
+                if (t.title.toLowerCase().includes(lower) || (t.description && t.description.toLowerCase().includes(lower))) {
+                    results.push({ type: 'Devoir', label: t.title, desc: t.date || '', id: t.id, page: 'tasks' });
+                }
+            });
+            data.grades.forEach(g => {
+                if (g.evaluationName.toLowerCase().includes(lower)) {
+                    results.push({ type: 'Note', label: g.evaluationName, desc: `${g.score}/${g.maxScore}`, id: g.id, page: 'grades' });
+                }
+            });
+
+            if (results.length === 0) {
+                resultsDiv.innerHTML = '<p class="text-muted">Aucun résultat.</p>';
+                return;
+            }
+
+            let html = `<div style="max-height:50vh;overflow-y:auto;">`;
+            const groups = {};
+            results.forEach(r => {
+                if (!groups[r.type]) groups[r.type] = [];
+                groups[r.type].push(r);
+            });
+            for (const type in groups) {
+                html += `<div class="result-group"><h4>${type}</h4>`;
+                groups[type].forEach(r => {
+                    html += `<div class="result-item" onclick="closeModal();navigateTo('${r.page}')">
+                        <strong>${r.label}</strong>
+                        <span class="text-muted" style="margin-left:0.6rem;">${r.desc}</span>
+                    </div>`;
+                });
+                html += `</div>`;
+            }
+            html += `</div>`;
+            resultsDiv.innerHTML = html;
+        }
+
+        function navigateTo(page) {
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+            const target = document.querySelector(`.nav-item[data-page="${page}"]`);
+            if (target) target.click();
+            closeModal();
+        }
+
+        // =====================================================================
+        //  INIT
+        // =====================================================================
+        function init() {
+            renderDashboard();
+            renderSchedule();
+            renderSubjects();
+            renderTasks();
+            renderGrades();
+            renderQuizzes();
+            document.getElementById('todayDate').textContent = new Date().toLocaleDateString('fr-FR', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.body.classList.add('dark');
+                document.querySelector('#themeToggle i').className = 'fas fa-sun';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+              </html>
